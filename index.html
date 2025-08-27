@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Evaluador de Entrevista Angular (30 min)</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --panel:#111827; /* gray-900 */
+      --muted:#94a3b8; /* slate-400 */
+      --text:#e5e7eb; /* gray-200 */
+      --accent:#22d3ee; /* cyan-400 */
+      --ok:#10b981; /* emerald */
+      --warn:#f59e0b; /* amber */
+      --bad:#ef4444; /* red */
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;background:linear-gradient(120deg,#0b1023,#121a35 60%,#0b1023);color:var(--text)}
+    header{position:sticky;top:0;background:rgba(17,24,39,.85);backdrop-filter:blur(6px);border-bottom:1px solid #1f2937;z-index:10}
+    .wrap{max-width:1080px;margin:0 auto;padding:16px}
+    h1{margin:8px 0 2px;font-size:clamp(20px,2.2vw,28px)}
+    .sub{color:var(--muted);font-size:14px}
+    .panel{background:rgba(2,6,23,.6);border:1px solid #1f2937;border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .row{display:grid;gap:12px}
+    @media (min-width:860px){.row{grid-template-columns:1fr 1fr}}
+    label.small{font-size:12px;color:var(--muted)}
+    input[type="text"], textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid #253045;background:#0b1225;color:var(--text)}
+    textarea{min-height:80px;resize:vertical}
+
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+    button{appearance:none;border:1px solid #1f2937;border-radius:999px;padding:10px 14px;background:#0b1225;color:var(--text);cursor:pointer;font-weight:600;transition:transform .05s ease,box-shadow .2s ease}
+    button:hover{box-shadow:0 6px 20px rgba(34,211,238,.18)}
+    button:active{transform:translateY(1px)}
+    .primary{background:linear-gradient(135deg,#06b6d4,#22d3ee);color:#00131a;border:none}
+    .green{background:linear-gradient(135deg,#10b981,#34d399);border:none;color:#00140e}
+    .yellow{background:linear-gradient(135deg,#f59e0b,#fbbf24);border:none;color:#2a1d00}
+    .red{background:linear-gradient(135deg,#ef4444,#f87171);border:none}
+
+    .card{margin-bottom: 5px;border:1px solid #1f2937;border-radius:16px;padding:14px;background:rgba(2,6,23,.55)}
+    .qhead{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+    .qtitle{font-weight:700}
+    .section{margin-top:18px;margin-bottom:8px;font-size:15px;letter-spacing:.3px;color:#a5b4fc}
+
+    .choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .chip{border:1px solid #223052;background:#0a1326;color:var(--text);padding:8px 10px;border-radius:999px;cursor:pointer;user-select:none;font-size:13px;display:inline-flex;gap:8px;align-items:center}
+    .chip input{display:none}
+    .chip[data-active="1"]{outline:2px solid var(--accent);box-shadow:0 4px 16px rgba(34,211,238,.18)}
+    .chip[data-val="1"]{border-color:#1b3d2f}
+    .chip[data-val="0.75"]{border-color:#3a2e10}
+    .chip[data-val="0.5"]{border-color:#3b2a10}
+    .chip[data-val="0"]{border-color:#3a1616}
+
+    .expected{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.4}
+
+    .scorebar{height:10px;border-radius:999px;background:#12203d;overflow:hidden}
+    .scorebar>div{height:100%;background:linear-gradient(90deg,#ef4444,#f59e0b,#10b981);width:0%}
+
+    .footer{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+    .pill{padding:6px 10px;border-radius:999px;background:#0b1225;border:1px solid #1f2937;color:var(--muted);font-size:12px}
+    .right{margin-left:auto}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;background:#0b1225;border:1px solid #1f2937;padding:2px 6px;border-radius:6px;color:#9ca3af}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Evaluador de Entrevista Angular</h1>
+      <div class="sub">Duración estimada: 30 minutos • Selecciona una calificación por pregunta y calcula el puntaje final.</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="panel">
+      <div class="row">
+        <div>
+          <label class="small">Nombre del candidato</label>
+          <input id="candidate" type="text" placeholder="Ej: Juan Pérez" />
+        </div>
+        <div>
+          <label class="small">Entrevistador</label>
+          <input id="interviewer" type="text" placeholder="Tu nombre" />
+        </div>
+        <div>
+          <label class="small">Fecha</label>
+          <input id="date" type="text" />
+        </div>
+        <div>
+          <label class="small">Notas generales</label>
+          <input id="notes" type="text" placeholder="Observaciones rápidas" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="calcScore()">Calcular puntaje</button>
+        <button class="green" onclick="exportCSV()">Exportar CSV</button>
+        <button class="yellow" onclick="exportJSON()">Exportar JSON</button>
+        <button class="red" onclick="resetForm()">Reiniciar</button>
+        <button onclick="window.print()">Imprimir / PDF</button>
+      </div>
+    </section>
+
+    <section id="questions"></section>
+
+    <section class="panel">
+      <div class="footer">
+        <div class="pill">Ponderación: Excelente=1 • Buena=0.75 • Regular=0.5 • Deficiente=0</div>
+        <div class="pill">Preguntas: <span id="qcount">0</span></div>
+        <div class="pill">Puntos obtenidos: <span id="points">0</span></div>
+        <div class="pill">Resultado: <strong id="result">0.00%</strong></div>
+        <div class="right" style="min-width:200px">
+          <div class="scorebar"><div id="bar"></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const QUESTIONS = [
+        {section:"Introducción rápida", title:"Cuéntame un poco de tu experiencia trabajando con Angular.", expected:"El candidato debe mencionar versiones específicas que ha usado (Angular 8, 12, 15, etc.), el tipo de proyectos en los que ha trabajado (empresariales, personales, académicos), los retos que enfrentó y el rol que desempeñó. Se espera claridad y seguridad al hablar."},
+        {section:"Introducción rápida", title:"Si tuvieras que explicarle a un amigo qué es Angular en menos de 30 segundos, ¿cómo se lo dirías?", expected:"Debe dar una definición simple y clara, evitando tecnicismos. Ejemplo: 'Angular es un marco de trabajo que nos ayuda a construir aplicaciones web rápidas y organizadas, como si fueran bloques de Lego que encajan entre sí.'"},
+        {section:"Conceptos básicos", title:"¿Qué es Angular y en qué se diferencia de AngularJS?", expected:"El candidato debe explicar que Angular es un framework moderno basado en TypeScript, orientado a componentes, con soporte de RxJS y CLI. AngularJS estaba basado en JavaScript puro, usaba arquitectura MVC y tenía limitaciones de escalabilidad."},
+        {section:"Conceptos básicos", title:"Explica qué es un componente y qué partes lo conforman.", expected:"Debe mencionar que un componente es la unidad básica de UI en Angular y se compone de un archivo .ts (lógica y clase), un archivo .html (vista), un archivo .css o .scss (estilos) y un decorador @Component que define selector, templateUrl y styleUrls."},
+        {section:"Conceptos básicos", title:"¿Qué es un módulo (NgModule) y para qué sirve?", expected:"Debe explicar que un NgModule organiza el código agrupando componentes, directivas, pipes y servicios. Permite separar la aplicación en módulos raíz, de características, compartidos y core, y habilita técnicas como lazy loading."},
+        {section:"Data binding y directivas", title:"Explica los tipos de data binding en Angular.", expected:"Debe reconocer los 4 tipos principales: interpolación {{ }}, property binding [propiedad], event binding (evento) y two-way binding [(ngModel)], con ejemplos de uso."},
+        {section:"Data binding y directivas", title:"¿Qué es una directiva estructural en Angular?", expected:"Debe indicar que son directivas que modifican la estructura del DOM, añadiendo o quitando elementos. Ejemplos: *ngIf para mostrar/ocultar, *ngFor para iterar listas, *ngSwitchCase para condiciones múltiples."},
+        {section:"Servicios y DI", title:"¿Qué es un servicio y cómo se inyecta en Angular?", expected:"El candidato debe decir que un servicio es una clase reutilizable para lógica de negocio o conexión a APIs. Se marca con @Injectable y se inyecta a través del constructor gracias al sistema de Dependency Injection de Angular."},
+        {section:"Servicios y DI", title:"¿Cómo comunicarías dos componentes?", expected:"Debe mencionar varias formas: mediante @Input y @Output si son padre-hijo; o mediante un servicio compartido que use Subject o BehaviorSubject de RxJS si no están relacionados directamente."},
+        {section:"RxJS y asincronía", title:"Diferencia entre Promise y Observable.", expected:"Debe explicar que Promise devuelve un único valor y no se puede cancelar, mientras que Observable puede emitir múltiples valores en el tiempo, soporta cancelación (unsubscribe) y dispone de operadores potentes de RxJS."},
+        {section:"RxJS y asincronía", title:"¿Qué es un pipe async (| async) y para qué se usa?", expected:"Debe explicar que el pipe async suscribe automáticamente a observables o promesas en la plantilla, gestiona la desuscripción y simplifica la vista al no requerir suscripciones manuales en el componente."},
+        {section:"Buenas prácticas y avanzados", title:"¿Qué son los guards en Angular y dónde los usarías?", expected:"Debe mencionar que los guards son interfaces como CanActivate o CanDeactivate que permiten controlar la navegación en rutas, útiles para proteger áreas que requieren autenticación o prevenir la salida de formularios sin guardar."},
+        {section:"Buenas prácticas y avanzados", title:"¿Cómo implementar lazy loading en Angular?", expected:"Debe explicar que se logra dividiendo la aplicación en módulos de características y cargándolos bajo demanda a través de loadChildren en el enrutador, mejorando el rendimiento inicial de la aplicación."},
+        {section:"Buenas prácticas y avanzados", title:"¿Has trabajado con interceptores en Angular? ¿Para qué sirven?", expected:"Debe explicar que un interceptor intercepta todas las peticiones/respuestas HTTP, permitiendo añadir headers como tokens JWT, manejar errores globales o registrar logs de tráfico."},
+        {section:"Cierre", title:"¿Qué buenas prácticas consideras clave al desarrollar en Angular?", expected:"El candidato debería mencionar prácticas como: mantener módulos bien organizados, usar componentes pequeños y reutilizables, aplicar tipado fuerte con TypeScript, hacer unsubscribe de observables, aplicar lazy loading, gestionar estado de manera clara y escribir pruebas unitarias o de integración básicas."}
+    ];
+    const SCALE = [
+    {key:"excelente", label:"Excelente", val:1},
+    {key:"buena",     label:"Buena",     val:0.75},
+    {key:"regular",   label:"Regular",   val:0.5},
+    {key:"deficiente",label:"Deficiente",val:0}
+  ];
+
+  const qsEl = document.getElementById('questions');
+
+  function render(){
+    // group by section
+    const bySec = {};
+    QUESTIONS.forEach((q,i)=>{ (bySec[q.section] ||= []).push({...q, idx:i}); });
+    qsEl.innerHTML = '';
+    Object.keys(bySec).forEach(sec=>{
+      const h = document.createElement('div');
+      h.className='section';
+      h.textContent = sec;
+      qsEl.appendChild(h);
+
+      bySec[sec].forEach(q=>{
+        const card = document.createElement('div');
+        card.className='card';
+        card.innerHTML = `
+          <div class="qhead">
+            <div class="qtitle">${q.title}</div>
+          </div>
+          <div class="expected">${q.expected}</div>
+          <div class="choices" role="group" aria-label="Opciones de evaluación">
+            ${SCALE.map(s=>`
+              <label class="chip" data-val="${s.val}" data-q="${q.idx}">
+                <input type="radio" name="q${q.idx}" value="${s.val}">
+                <span>${s.label}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div style="margin-top:10px">
+            <label class="small">Nota breve (opcional)</label>
+            <input type="text" id="note-${q.idx}" placeholder="Ej: explicó con ejemplos claros" />
+          </div>
+        `;
+        qsEl.appendChild(card);
+      })
+    })
+
+    // interacciones chips
+    qsEl.querySelectorAll('.chip').forEach(ch=>{
+      ch.addEventListener('click',()=>{
+        const q = ch.getAttribute('data-q');
+        // desactivar en grupo
+        qsEl.querySelectorAll(`.chip[data-q="${q}"]`).forEach(x=>x.dataset.active='0');
+        ch.dataset.active='1';
+        ch.querySelector('input').checked = true;
+        calcScore();
+        saveState();
+      })
+    })
+
+    document.getElementById('qcount').textContent = QUESTIONS.length;
+  }
+
+  function calcScore(){
+    let sum=0; let count=QUESTIONS.length; let answered=0;
+    QUESTIONS.forEach((_,i)=>{
+      const checked = qsEl.querySelector(`input[name="q${i}"]:checked`);
+      if(checked){
+        sum += parseFloat(checked.value);
+        answered++;
+      }
+    });
+    const pct = (sum / count) * 100;
+    document.getElementById('points').textContent = sum.toFixed(2)+` / ${count}`;
+    document.getElementById('result').textContent = pct.toFixed(2)+"%";
+    document.getElementById('bar').style.width = Math.max(0,Math.min(100,pct))+'%';
+    return {sum,count,pct,answered};
+  }
+
+  function collectData(){
+    const rows = QUESTIONS.map((q,i)=>{
+      const checked = qsEl.querySelector(`input[name="q${i}"]:checked`);
+      const val = checked ? parseFloat(checked.value) : '';
+      const label = checked ? SCALE.find(s=>s.val==val).label : '';
+      const note = document.getElementById(`note-${i}`).value || '';
+      return {seccion:q.section,pregunta:q.title,esperado:q.expected,calificacion:label,puntaje:val,nota:note};
+    });
+    const meta = {
+      candidato: document.getElementById('candidate').value || '',
+      entrevistador: document.getElementById('interviewer').value || '',
+      fecha: document.getElementById('date').value || new Date().toISOString(),
+      notas: document.getElementById('notes').value || ''
+    };
+    const {pct} = calcScore();
+    return {meta, rows, total: pct};
+  }
+
+  function exportJSON(){
+    const data = collectData();
+    const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `evaluacion_angular_${(data.meta.candidato||'sin_nombre').replace(/\s+/g,'_').toLowerCase()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function exportCSV(){
+    const {meta, rows, total} = collectData();
+    const header = ['Candidato','Entrevistador','Fecha','Sección','Pregunta','Esperado','Calificación','Puntaje','Nota'];
+    const lines = [header.join(',')];
+    rows.forEach(r=>{
+      const line = [meta.candidato, meta.entrevistador, meta.fecha, r.seccion, r.pregunta, r.esperado, r.calificacion, r.puntaje, r.nota]
+        .map(v=>`"${String(v).replaceAll('"','""')}"`).join(',');
+      lines.push(line);
+    });
+    lines.push(`"TOTAL","","","","","","","${total.toFixed(2)}%",""`);
+    const blob = new Blob(["\uFEFF" + lines.join('\n')], {type:'text/csv;charset=utf-8;'}); // BOM para Excel
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `evaluacion_angular_${(meta.candidato||'sin_nombre').replace(/\s+/g,'_').toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function resetForm(){
+    if(!confirm('¿Reiniciar todas las respuestas?')) return;
+    qsEl.querySelectorAll('input[type="radio"]').forEach(r=>r.checked=false);
+    qsEl.querySelectorAll('.chip').forEach(ch=>ch.dataset.active='0');
+    qsEl.querySelectorAll('input[id^="note-"]').forEach(n=>n.value='');
+    document.getElementById('candidate').value='';
+    document.getElementById('interviewer').value='';
+    document.getElementById('notes').value='';
+    document.getElementById('date').value=new Date().toISOString().slice(0,10);
+    calcScore();
+    saveState();
+  }
+
+  function saveState(){
+    const data = collectData();
+    localStorage.setItem('angular_interview_eval', JSON.stringify(data));
+  }
+  function loadState(){
+    const raw = localStorage.getItem('angular_interview_eval');
+    if(!raw) return;
+    try{
+      const data = JSON.parse(raw);
+      document.getElementById('candidate').value = data.meta.candidato || '';
+      document.getElementById('interviewer').value = data.meta.entrevistador || '';
+      document.getElementById('date').value = (data.meta.fecha||'').slice(0,10);
+      document.getElementById('notes').value = data.meta.notas || '';
+      // restaurar preguntas
+      data.rows?.forEach((r, i)=>{
+        if(r.puntaje===0 || r.puntaje){
+          const chip = qsEl.querySelector(`.chip[data-q="${i}"][data-val="${r.puntaje}"]`);
+          if(chip){ chip.dataset.active='1'; chip.querySelector('input').checked = true; }
+        }
+        const noteEl = document.getElementById(`note-${i}`);
+        if(noteEl) noteEl.value = r.nota || '';
+      });
+      calcScore();
+    }catch(e){console.warn('No se pudo cargar estado:', e)}
+  }
+
+  // init
+  (function(){
+    document.getElementById('date').value = new Date().toISOString().slice(0,10);
+    render();
+    loadState();
+  })();
+  </script>
+</body>
+</html>
